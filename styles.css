@@ -2,3 +2,9 @@
 hr.thick-divider {
   border-top-width: calc(3 * var(--hr-thickness));
 }
+/* What stands in for the "===" in Live Preview: as wide as the line, the divider in the middle of its height */
+.thick-divider-line {
+  display: flex;
+  flex: 1;
+  align-items: center;
+}

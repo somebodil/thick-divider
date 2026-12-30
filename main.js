@@ -12,21 +12,20 @@ const divider = () => createEl("hr", "thick-divider");
 
 class Divider extends WidgetType {
   toDOM(view) {
-    const hr = divider();
+    const el = createSpan("thick-divider-line");
+    el.append(divider(), createEl("br")); // the <br> gives it the height of a line
     // As for a "---": a click selects the "===" of the line, and so shows it.
-    hr.addEventListener("click", () => {
-      const { from, to } = view.state.doc.lineAt(view.posAtDOM(hr));
+    el.addEventListener("click", () => {
+      const { from, to } = view.state.doc.lineAt(view.posAtDOM(el));
       view.dispatch({ selection: { anchor: to, head: from } });
     });
-    return hr;
+    return el;
   }
 }
 
-// As for a line of "---": the line gets Obsidian's class "hr", its text is hidden, and the divider
-// comes after it. CodeMirror then ends the line with a <br>, which gives it the height of a line.
+// As for a line of "---": the line gets Obsidian's class "hr", and the divider takes the place of its text.
 const line = Decoration.line({ class: "hr" });
-const hide = Decoration.replace({});
-const end = Decoration.widget({ widget: new Divider(), side: 1 });
+const instead = Decoration.replace({ widget: new Divider() });
 
 const isLivePreview = (state) => state.field(obsidian.editorLivePreviewField, false);
 
@@ -35,10 +34,11 @@ const decorate = (view) => {
   const { state } = view;
   if (!isLivePreview(state)) return Decoration.none;
   const tree = syntaxTree(state), { doc, selection } = state, found = [];
+  let next = 0; // a very long line is in more than one range
   for (const { from, to } of view.visibleRanges) {
-    for (let pos = from; pos <= to; ) {
+    for (let pos = Math.max(from, next); pos <= to; pos = next) {
       const l = doc.lineAt(pos);
-      pos = l.to + 1;
+      next = l.to + 1;
       if (!LINE.test(l.text)) continue;
       // Marked by Obsidian: it makes the text above it a heading, or it is in code, math, a quote or the properties.
       if (tree.resolveInner(l.from + l.text.indexOf("="), 1).parent) continue;
@@ -47,7 +47,7 @@ const decorate = (view) => {
       if (above && tree.resolveInner(above.from + above.text.search(/\S|$/), 1).name.includes("list")) continue;
       // Where the cursor or a selection is, the "===" shows.
       if (selection.ranges.some((r) => r.from <= l.to && r.to >= l.from)) continue;
-      found.push(line.range(l.from), hide.range(l.from, l.to), end.range(l.to));
+      found.push(line.range(l.from), instead.range(l.from, l.to));
     }
   }
   return Decoration.set(found);
